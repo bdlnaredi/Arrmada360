@@ -8,6 +8,36 @@ Builds #2, #5, #10, #15, #18, #19, #29, #33, #35, #38 and #43 failed to compile 
 
 ---
 
+## [1.0.47] – build #47
+
+### Security
+- **Saved apps are now encrypted.** Passwords and API keys (and the Gemini key) are encrypted with a key held in your phone's secure hardware. Existing installs are converted automatically on first start.
+- **Android's automatic cloud backup is turned off** for the app, because encrypted data can't be unlocked on another phone. Use *Settings → Backup & restore* instead.
+- **The build can sign with a key stored in GitHub secrets** (KEYSTORE_B64 and KEYSTORE_PASSWORD) instead of the key file in the repo.
+
+### Fixed
+- **Switches forgot their state after a restart:** app lock, artwork, speed scheduler, seeding auto-clean, daily summary, family mode, tips and offline cache.
+- **Backup & restore now includes every setting:**
+  - theme and Material You
+  - Gemini key and where-to-watch country
+  - speed schedule, seeding rules and daily summary
+  - family mode, app lock, Uptime Kuma slugs, artwork switches, startup screen and more
+
+### Added
+- **Queue:**
+  - posters on each item
+  - **Pick a different release** (interactive search for that episode, movie, album or book)
+  - **Open** the item
+- **Dashboard calendar:** interactive search button on items not downloaded yet.
+- **Download-finished notifications** show the poster and title when Sonarr, Radarr, Lidarr or Readarr grabbed the download.
+- **ruTorrent:** seeding time in the seeding manager.
+- **Widgets** follow your phone's light or dark theme.
+- **Lidarr & Readarr:**
+  - Interactive opens an album or book picker
+  - genres, status, artist type and album, track or book counts
+  - metadata profile in Edit
+  - Quality & duplicates (below cutoff with bulk search, duplicates across instances)
+
 ## [1.0.44] – build #44
 
 ### Added
