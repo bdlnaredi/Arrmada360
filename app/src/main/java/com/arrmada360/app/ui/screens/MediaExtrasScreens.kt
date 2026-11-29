@@ -299,9 +299,9 @@ fun QualityFinderScreen(cfg: ServiceConfig, nav: Navigator, back: () -> Unit) {
 
 private suspend fun findDuplicates(cfg: ServiceConfig): List<Pair<String, List<Pair<ServiceConfig, MediaItem>>>> = coroutineScope {
     val same = ConfigStore.services.filter { it.type == cfg.type }
-    val idKey = if (cfg.type == ServiceType.RADARR) "tmdbId" else "tvdbId"
+    val idKey = when (cfg.type) { ServiceType.RADARR -> "tmdbId"; ServiceType.SONARR -> "tvdbId"; ServiceType.LIDARR -> "foreignArtistId"; else -> "foreignAuthorId" }
     val all = same.map { c -> async { try { ArrApi(c).library().map { c to it } } catch (e: Exception) { emptyList() } } }.awaitAll().flatten()
-    all.groupBy { it.second.raw.optInt(idKey).takeIf { id -> id > 0 }?.toString() ?: ("t:" + it.second.title.lowercase() + it.second.year) }
+    all.groupBy { it.second.raw.optString(idKey).takeIf { id -> id.isNotEmpty() && id != "0" } ?: ("t:" + it.second.title.lowercase() + it.second.year) }
         .filter { (_, v) -> v.map { it.first.id }.distinct().size > 1 }
         .toList().sortedByDescending { (_, v) -> v.sumOf { it.second.sizeOnDisk } }
 }

@@ -253,7 +253,7 @@ fun ArrServerTab(api: ArrApi, nav: Navigator) {
         if (at == ServiceType.RADARR && t != ServiceType.WHISPARR) item {
             MenuRow(Icons.Filled.CollectionsBookmark, "Collections", "Franchises you own – add the missing movies in one tap", Rainbow[3]) { nav.push(Route.ArrCollections(cfg.id, null)) }
         }
-        if ((at == ServiceType.RADARR || at == ServiceType.SONARR) && t != ServiceType.WHISPARR) item {
+        if (at != ServiceType.PROWLARR && t != ServiceType.WHISPARR) item {
             MenuRow(Icons.Filled.HighQuality, "Quality & duplicates", "Below cutoff, low quality, missing subtitles and duplicates", Rainbow[4]) { nav.push(Route.ArrQuality(cfg.id)) }
         }
         if (t.isArr) {
@@ -831,7 +831,7 @@ fun ArrDetailScreen(cfg: ServiceConfig, itemId: Int, nav: Navigator, back: () ->
                         }
                         ActionButton(Icons.Filled.Search, "Auto search") { run("Search started") { api.searchItem(itemId) } }
                         ActionButton(Icons.Filled.ManageSearch, "Interactive") {
-                            if (cfg.arrType == ServiceType.SONARR) seasonPick = true else releases = m.title to api.releaseQueryForItem(itemId)
+                            if (cfg.arrType == ServiceType.RADARR) releases = m.title to api.releaseQueryForItem(itemId) else seasonPick = true
                         }
                         ActionButton(Icons.Filled.Edit, "Edit") { editing = true }
                         ActionButton(Icons.Filled.Refresh, "Refresh") { run("Refresh & scan started") { api.refreshItem(itemId) } }
@@ -839,7 +839,7 @@ fun ArrDetailScreen(cfg: ServiceConfig, itemId: Int, nav: Navigator, back: () ->
                 }
                 item { FactsRow(cfg, m) }
                 item { ScreenTip("detail", Icons.Filled.Lightbulb, "Search finds the best release automatically, Interactive lets you pick one yourself, and Edit changes quality or tags. Tap anyone in the cast for their filmography.") }
-                if (cfg.type != ServiceType.WHISPARR) item { com.arrmada360.app.ui.screens.TrailerAndStreaming(api, m, nav) }
+                if (cfg.type != ServiceType.WHISPARR && (cfg.arrType == ServiceType.RADARR || cfg.arrType == ServiceType.SONARR)) item { com.arrmada360.app.ui.screens.TrailerAndStreaming(api, m, nav) }
                 if (m.overview.isNotEmpty()) item {
                     Text(
                         m.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -929,7 +929,26 @@ fun ArrDetailScreen(cfg: ServiceConfig, itemId: Int, nav: Navigator, back: () ->
         ReleasesSheet(api, title, q) { releases = null }
     }
 
-    if (seasonPick) item.data?.let { m ->
+    if (seasonPick && cfg.arrType != ServiceType.SONARR) item.data?.let { m ->
+        val list = kids.data.orEmpty()
+        AlertDialog(
+            onDismissRequest = { seasonPick = false }, title = { Text("Interactive search") },
+            text = {
+                Column(Modifier.heightIn(max = 460.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    Text("Pick ${if (cfg.arrType == ServiceType.LIDARR) "an album" else "a book"} to see every release for it.", style = MaterialTheme.typography.bodySmall)
+                    if (list.isEmpty()) Text(if (kids.data == null) "Loading…" else "Nothing to search yet", modifier = Modifier.padding(top = 8.dp))
+                    list.forEach { c ->
+                        TextButton(onClick = { seasonPick = false; releases = c.title to api.releaseQueryForChild(c.id) }) {
+                            Text(c.title + (c.subtitle.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { seasonPick = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (seasonPick && cfg.arrType == ServiceType.SONARR) item.data?.let { m ->
         val seasons = (m.raw.optJSONArray("seasons")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optInt("seasonNumber") } } ?: emptyList()).sortedDescending()
         AlertDialog(
             onDismissRequest = { seasonPick = false }, title = { Text("Interactive search") },
@@ -1331,6 +1350,17 @@ private fun FactsRow(cfg: ServiceConfig, m: MediaItem) {
         ratings.optJSONObject("metacritic")?.optDouble("value")?.takeIf { it > 0 }?.let { chips += "Metacritic ${it.toInt()}" to Accent }
         if (!ratings.has("imdb") && !ratings.has("tmdb")) ratings.optDouble("value").takeIf { it > 0 }?.let { chips += "★ %.1f".format(it) to Warn }
     }
+    r.optString("artistType").takeIf { it.isNotEmpty() }?.let { chips += it to Accent2 }
+    r.optString("status").takeIf { it.isNotEmpty() && cfg.arrType != ServiceType.RADARR }?.let { chips += it.replaceFirstChar { c -> c.uppercase() } to (if (it == "ended") MaterialTheme.colorScheme.onSurfaceVariant else Good) }
+    r.optString("network").takeIf { it.isNotEmpty() }?.let { chips += it to Accent }
+    r.optJSONArray("genres")?.let { g -> (0 until minOf(g.length(), 4)).forEach { chips += g.optString(it) to Rainbow[it % Rainbow.size] } }
+    r.optJSONObject("statistics")?.let { st ->
+        when (cfg.arrType) {
+            ServiceType.LIDARR -> st.optInt("albumCount").takeIf { it > 0 }?.let { chips += "$it albums · ${st.optInt("trackFileCount")}/${st.optInt("totalTrackCount")} tracks" to Good }
+            ServiceType.READARR -> st.optInt("bookCount").takeIf { it > 0 }?.let { chips += "${st.optInt("bookFileCount")}/$it books" to Good }
+            else -> {}
+        }
+    }
     val tags = r.optJSONArray("tags")
     if (tags != null && tags.length() > 0) chips += "${tags.length()} tag${if (tags.length() == 1) "" else "s"}" to MaterialTheme.colorScheme.onSurfaceVariant
     if (chips.isEmpty()) return
@@ -1452,6 +1482,8 @@ private fun EditItemDialog(api: ArrApi, m: MediaItem, done: (Boolean) -> Unit) {
     var qp by remember { mutableIntStateOf(m.raw.optInt("qualityProfileId")) }
     var avail by remember { mutableStateOf(m.raw.optString("minimumAvailability")) }
     var stype by remember { mutableStateOf(m.raw.optString("seriesType")) }
+    var meta by remember { mutableIntStateOf(m.raw.optInt("metadataProfileId")) }
+    val metaProfiles = rememberLoadable(api.cfg, "editmeta") { if (api.type == ServiceType.LIDARR || api.type == ServiceType.READARR) api.metadataProfiles() else emptyList() }
     var tags by remember { mutableStateOf(m.raw.optJSONArray("tags")?.let { a -> (0 until a.length()).map { a.optInt(it) }.toSet() } ?: emptySet()) }
     AlertDialog(
         onDismissRequest = { done(false) }, title = { Text("Edit ${m.title}") },
@@ -1461,6 +1493,7 @@ private fun EditItemDialog(api: ArrApi, m: MediaItem, done: (Boolean) -> Unit) {
                 if (api.type == ServiceType.RADARR) Dropdown("Minimum availability", listOf("announced", "inCinemas", "released"), avail,
                     { when (it) { "inCinemas" -> "In cinemas"; "announced" -> "Announced"; else -> "Released" } }, { avail = it })
                 if (api.type == ServiceType.SONARR) Dropdown("Series type", listOf("standard", "daily", "anime"), stype, { it.replaceFirstChar { c -> c.uppercase() } }, { stype = it })
+                metaProfiles.data?.takeIf { it.isNotEmpty() }?.let { mp -> Dropdown("Metadata profile", mp, mp.firstOrNull { it.id == meta }, { it.name }, { meta = it.id }) }
                 val t = tagsL.data
                 if (!t.isNullOrEmpty()) {
                     Text("Tags", style = MaterialTheme.typography.labelLarge)
@@ -1476,7 +1509,7 @@ private fun EditItemDialog(api: ArrApi, m: MediaItem, done: (Boolean) -> Unit) {
                     api.editItem(m.id, qualityProfileId = qp.takeIf { it > 0 },
                         minimumAvailability = avail.takeIf { api.type == ServiceType.RADARR && it.isNotEmpty() },
                         seriesType = stype.takeIf { api.type == ServiceType.SONARR && it.isNotEmpty() },
-                        tags = tags.toList())
+                        tags = tags.toList(), metadataProfileId = meta.takeIf { it > 0 && (api.type == ServiceType.LIDARR || api.type == ServiceType.READARR) })
                 }
             }) { Text("Save") }
         },

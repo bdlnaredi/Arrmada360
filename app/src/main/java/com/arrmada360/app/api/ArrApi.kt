@@ -613,8 +613,9 @@ class ArrApi(val cfg: ServiceConfig) {
     suspend fun createTag(label: String): Profile = JSONObject(post("tag", JSONObject().put("label", label.lowercase()).toString())).let { Profile(it.int("id"), it.str("label")) }
 
     /** Change settings of one library item. */
-    suspend fun editItem(id: Int, qualityProfileId: Int? = null, minimumAvailability: String? = null, seriesType: String? = null, tags: List<Int>? = null) {
+    suspend fun editItem(id: Int, qualityProfileId: Int? = null, minimumAvailability: String? = null, seriesType: String? = null, tags: List<Int>? = null, metadataProfileId: Int? = null) {
         val o = JSONObject(get("$libPath/$id"))
+        metadataProfileId?.let { o.put("metadataProfileId", it) }
         qualityProfileId?.let { o.put("qualityProfileId", it) }
         minimumAvailability?.let { o.put("minimumAvailability", it) }
         seriesType?.let { o.put("seriesType", it) }

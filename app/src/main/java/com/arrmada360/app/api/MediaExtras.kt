@@ -95,9 +95,16 @@ data class QualityRow(val itemId: Int, val childId: Int?, val title: String, val
 suspend fun ArrApi.cutoffUnmet(): List<QualityRow> {
     val q = mutableMapOf<String, Any?>("page" to 1, "pageSize" to 500, "sortKey" to if (type == ServiceType.RADARR) "title" else "airDateUtc", "sortDirection" to "descending")
     if (type == ServiceType.SONARR) { q["includeSeries"] = true; q["includeEpisodeFile"] = true }
+    if (type == ServiceType.LIDARR) q["includeArtist"] = true
+    if (type == ServiceType.READARR) q["includeAuthor"] = true
     val recs = JSONObject(get("wanted/cutoff", q)).arr("records").objects()
     return recs.map { r ->
-        if (type == ServiceType.RADARR) {
+        if (type == ServiceType.LIDARR || type == ServiceType.READARR) {
+            val parent = r.obj(if (type == ServiceType.LIDARR) "artist" else "author")
+            QualityRow(r.int(if (type == ServiceType.LIDARR) "artistId" else "authorId"), r.int("id"),
+                parent?.str(if (type == ServiceType.LIDARR) "artistName" else "authorName").orEmpty(), r.str("title"), "", 0,
+                image(r, "cover", "poster") ?: image(parent, "poster", "cover"), cfg)
+        } else if (type == ServiceType.RADARR) {
             val f = r.obj("movieFile")
             QualityRow(r.int("id"), null, r.str("title"), r.int("year").toString(), f?.obj("quality")?.obj("quality")?.str("name").orEmpty(), f?.optLong("size") ?: 0, image(r, "poster"), cfg)
         } else {
@@ -110,6 +117,8 @@ suspend fun ArrApi.cutoffUnmet(): List<QualityRow> {
 
 suspend fun ArrApi.searchCutoff(rows: List<QualityRow>) {
     if (type == ServiceType.RADARR) command(JSONObject().put("name", "MoviesSearch").put("movieIds", org.json.JSONArray(rows.map { it.itemId })))
+    else if (type == ServiceType.LIDARR) command(JSONObject().put("name", "AlbumSearch").put("albumIds", org.json.JSONArray(rows.mapNotNull { it.childId })))
+    else if (type == ServiceType.READARR) command(JSONObject().put("name", "BookSearch").put("bookIds", org.json.JSONArray(rows.mapNotNull { it.childId })))
     else command(JSONObject().put("name", "EpisodeSearch").put("episodeIds", org.json.JSONArray(rows.mapNotNull { it.childId })))
 }
 
