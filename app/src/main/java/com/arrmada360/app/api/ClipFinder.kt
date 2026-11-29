@@ -39,8 +39,8 @@ data class ClipGuess(
 /** Works out which movie or show a shared clip or screenshot comes from. */
 object ClipFinder {
     var geminiKey: String
-        get() = ConfigStore.getString("geminiKey")
-        set(v) = ConfigStore.putString("geminiKey", v.trim())
+        get() = ConfigStore.getSecret("geminiKey")
+        set(v) = ConfigStore.putSecret("geminiKey", v.trim())
 
     private val client by lazy { Http.client(false) }
 

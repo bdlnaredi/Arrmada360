@@ -434,5 +434,11 @@ fun AppRoot(pendingLink: String?, onLinkHandled: () -> Unit) {
     AppTheme(ConfigStore.amoled) {
         if (!onboarded) com.arrmada360.app.ui.screens.Onboarding()
         else AppShell(pendingLink, onLinkHandled)
+        if (ConfigStore.vaultError) androidx.compose.material3.AlertDialog(
+            onDismissRequest = {},
+            title = { androidx.compose.material3.Text("Your apps need restoring") },
+            text = { androidx.compose.material3.Text("Arrmada360 keeps your passwords and API keys encrypted to this phone, and they couldn't be unlocked here (this happens when app data is copied from another phone). Restore a backup from Settings → Backup & restore, or add your apps again.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { ConfigStore.clearVaultError() }) { androidx.compose.material3.Text("OK") } },
+        )
     }
 }

@@ -134,16 +134,42 @@ object ConfigStore {
         connMode = prefs.getString("connMode", "AUTO") ?: "AUTO"
         homeSsids = prefs.getStringSet("homeSsids", emptySet())?.toSet() ?: emptySet()
         traktClientId = prefs.getString("traktClientId", "") ?: ""
-        val arr = try { JSONArray(prefs.getString("services", "[]")) } catch (e: Exception) { JSONArray() }
+        // Apps (with their passwords and API keys) are stored encrypted; older installs are moved over on first start.
+        val enc = prefs.getString("services_enc", null)
+        val json = if (enc != null) {
+            try { Vault.decrypt(enc) } catch (e: Exception) { vaultError = true; "[]" }
+        } else prefs.getString("services", "[]") ?: "[]"
+        val arr = try { JSONArray(json) } catch (e: Exception) { JSONArray() }
         for (i in 0 until arr.length()) {
             arr.optJSONObject(i)?.let { ServiceConfig.fromJson(it) }?.let { services.add(it) }
         }
+        if (enc == null && services.isNotEmpty()) save()
+    }
+
+    /** True when saved apps couldn't be decrypted (e.g. data copied from another phone). */
+    var vaultError by mutableStateOf(false)
+        private set
+    fun clearVaultError() { vaultError = false }
+
+    /** Encrypted string setting (API keys for other services). */
+    fun getSecret(key: String): String {
+        val v = prefs.getString(key + "_enc", null) ?: return prefs.getString(key, "") ?: ""
+        return try { Vault.decrypt(v) } catch (e: Exception) { "" }
+    }
+    fun putSecret(key: String, value: String) {
+        val e = prefs.edit()
+        try { e.putString(key + "_enc", Vault.encrypt(value)).remove(key) } catch (x: Exception) { e.putString(key, value) }
+        e.apply()
     }
 
     private fun save() {
         val arr = JSONArray()
         services.forEach { arr.put(it.toJson()) }
-        prefs.edit().putString("services", arr.toString()).apply()
+        val e = prefs.edit()
+        try { e.putString("services_enc", Vault.encrypt(arr.toString())).remove("services") }
+        catch (x: Exception) { e.putString("services", arr.toString()) }
+        e.apply()
+        vaultError = false
     }
 
     fun get(id: String): ServiceConfig? = services.firstOrNull { it.id == id }
@@ -191,7 +217,8 @@ object ConfigStore {
         prefs.edit().putInt("gridColumns", gridColumns).apply()
     }
 
-    fun flag(key: String): Boolean = flags[key] ?: Pref.defaults[key] ?: false
+    fun flag(key: String): Boolean = flags[key]
+        ?: if (::prefs.isInitialized) prefs.getBoolean(key, Pref.defaults[key] ?: false) else (Pref.defaults[key] ?: false)
 
     fun setFlag(key: String, v: Boolean) {
         flags[key] = v
@@ -233,6 +260,8 @@ object ConfigStore {
             .put("amoled", amoled).put("gridColumns", gridColumns)
             .put("tmdbKey", tmdbKey).put("traktClientId", traktClientId).put("imdbOpenWith", imdbOpenWith)
             .put("connMode", connMode).put("homeSsids", JSONArray(homeSsids.toList()))
+            .put("allPrefs", dumpPrefs())
+            .put("secrets", JSONObject().put("geminiKey", getSecret("geminiKey")))
             .toString(2)
     }
 
@@ -251,8 +280,48 @@ object ConfigStore {
         if (o.has("imdbOpenWith")) updateImdbOpenWith(o.optString("imdbOpenWith", "browser"))
         if (o.has("connMode")) updateConnMode(o.optString("connMode", "AUTO"))
         o.optJSONArray("homeSsids")?.let { a -> updateHomeSsids((0 until a.length()).map { a.optString(it) }.toSet()) }
+        o.optJSONObject("allPrefs")?.let { loadPrefs(it) }
+        o.optJSONObject("secrets")?.optString("geminiKey")?.takeIf { it.isNotEmpty() }?.let { putSecret("geminiKey", it) }
         if (list.isNotEmpty()) finishOnboarding()
         return list.size
+    }
+
+    /** Settings that never go into a backup: the apps list (saved separately), caches and per-phone state. */
+    private fun skipInBackup(k: String) = k.startsWith("services") || k.endsWith("_enc") || k.startsWith("unraidHist_") ||
+        k == "onboarded" || k == "speedSchedLast" || k == "tipIndex" || k.startsWith("seen") || k.startsWith("last")
+
+    private fun dumpPrefs(): JSONObject {
+        val out = JSONObject()
+        prefs.all.forEach { (k, v) ->
+            if (skipInBackup(k) || v == null) return@forEach
+            val t = when (v) { is Boolean -> "b"; is Int -> "i"; is Long -> "l"; is Float -> "f"; is String -> "s"; is Set<*> -> "set"; else -> return@forEach }
+            out.put(k, JSONObject().put("t", t).put("v", if (v is Set<*>) JSONArray(v.toList()) else v))
+        }
+        return out
+    }
+
+    private fun loadPrefs(o: JSONObject) {
+        val e = prefs.edit()
+        o.keys().forEach { k ->
+            if (skipInBackup(k)) return@forEach
+            val j = o.optJSONObject(k) ?: return@forEach
+            when (j.optString("t")) {
+                "b" -> e.putBoolean(k, j.optBoolean("v"))
+                "i" -> e.putInt(k, j.optInt("v"))
+                "l" -> e.putLong(k, j.optLong("v"))
+                "f" -> e.putFloat(k, j.optDouble("v").toFloat())
+                "s" -> e.putString(k, j.optString("v"))
+                "set" -> e.putStringSet(k, j.optJSONArray("v")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet())
+            }
+        }
+        e.commit()
+        // refresh what the screens are showing
+        flags.clear()
+        Pref.defaults.forEach { (k, d) -> flags[k] = prefs.getBoolean(k, d) }
+        amoled = prefs.getBoolean("amoled", false)
+        themeMode = prefs.getString("themeMode", "dark") ?: "dark"
+        materialYou = prefs.getBoolean("materialYou", false)
+        gridColumns = prefs.getInt("gridColumns", 3)
     }
 
     fun updateDiscoverKeys(tmdb: String, trakt: String) {

@@ -18,10 +18,12 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("arrmada360.jks")
-            storePassword = "arrmada360pass"
+            // CI passes the key in from a GitHub secret; the file in the repo is only a fallback until that secret exists.
+            val ciKey = System.getenv("KEYSTORE_FILE")
+            storeFile = if (!ciKey.isNullOrBlank()) file(ciKey) else file("arrmada360.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: "arrmada360pass"
             keyAlias = "arrmada360"
-            keyPassword = "arrmada360pass"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: "arrmada360pass"
         }
     }
 
