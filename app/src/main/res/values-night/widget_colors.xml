@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark phone theme -->
+    <color name="w_bg_start">#F01A1F2B</color>
+    <color name="w_bg_end">#F0141720</color>
+    <color name="w_stroke">#3335C5F4</color>
+    <color name="w_text">#FFFFFFFF</color>
+    <color name="w_sub">#FF9AA4B2</color>
+    <color name="w_btn">#2A35C5F4</color>
+    <color name="w_track">#33FFFFFF</color>
+    <color name="w_icon">#FFFFFFFF</color>
+</resources>

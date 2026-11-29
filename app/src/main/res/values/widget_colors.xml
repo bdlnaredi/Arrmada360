@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light phone theme -->
+    <color name="w_bg_start">#F7FFFFFF</color>
+    <color name="w_bg_end">#F7EEF1F6</color>
+    <color name="w_stroke">#3335C5F4</color>
+    <color name="w_text">#FF141821</color>
+    <color name="w_sub">#FF5B6576</color>
+    <color name="w_btn">#2235C5F4</color>
+    <color name="w_track">#22000000</color>
+    <color name="w_icon">#FF141821</color>
+</resources>

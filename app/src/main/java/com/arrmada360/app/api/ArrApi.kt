@@ -73,6 +73,9 @@ data class QueueEntry(
     val protocol: String,
     val warning: String,
     val downloadId: String = "",
+    val itemId: Int = 0,
+    val childId: Int = 0,
+    val poster: String? = null,
 )
 
 data class HistoryEntry(val title: String, val event: String, val date: String, val quality: String, val parentTitle: String = "", val detail: String = "",
@@ -461,6 +464,9 @@ class ArrApi(val cfg: ServiceConfig) {
                 timeLeft = o.str("timeleft"), client = o.str("downloadClient"), protocol = o.str("protocol"),
                 warning = warn.ifEmpty { o.str("errorMessage") },
                 downloadId = o.str("downloadId"),
+                itemId = o.int(parentKey + "Id"),
+                childId = when (type) { ServiceType.SONARR -> o.int("episodeId"); ServiceType.LIDARR -> o.int("albumId"); ServiceType.READARR -> o.int("bookId"); else -> 0 },
+                poster = image(parent, "poster", "cover"),
             )
         }
     }

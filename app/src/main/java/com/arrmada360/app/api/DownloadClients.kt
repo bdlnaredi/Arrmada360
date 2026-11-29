@@ -521,8 +521,10 @@ class RutorrentClient(override val cfg: ServiceConfig) : DownloadClient, RssClie
     }
 
     override suspend fun snapshot(): DlSnapshot {
-        val o = JSONObject(action("list"))
+        // ask for the "finished at" time as an extra last column so the seeding manager knows how long it has seeded
+        val o = JSONObject(try { post("plugins/httprpc/action.php", listOf("mode" to "list", "cmd" to "d.timestamp.finished=")) } catch (e: Exception) { action("list") })
         val t = o.optJSONObject("t") ?: JSONObject()
+        val now = System.currentTimeMillis() / 1000
         var dl = 0L
         var ul = 0L
         val list = t.keys().asSequence().mapNotNull { hash ->
@@ -550,6 +552,7 @@ class RutorrentClient(override val cfg: ServiceConfig) : DownloadClient, RssClie
                 paused = !started || !active, done = complete, dlSpeed = downRate, upSpeed = upRate, size = size,
                 eta = etaOf(l(19), downRate), category = try { URLDecoder.decode(s(14), "UTF-8") } catch (e: Exception) { s(14) },
                 ratio = l(10) / 1000.0, error = msg.isNotEmpty() && !msg.contains("Tracker: [Success", true), addedOn = l(26),
+                seedTime = a.optString(a.length() - 1).toLongOrNull()?.takeIf { complete && it in 1_000_000_000L..now }?.let { now - it } ?: -1,
             )
         }.toList()
         return DlSnapshot(list, dl, ul)

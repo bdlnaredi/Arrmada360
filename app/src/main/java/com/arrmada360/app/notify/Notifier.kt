@@ -192,10 +192,17 @@ class NotifyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                 val setKey = "done_" + c.id
                 val before = ConfigStore.getStringSet(setKey)
                 if (ConfigStore.getString(key).isNotEmpty()) {
-                    doneNow.filter { it.id !in before }.take(5).forEach { d ->
+                    val fresh = doneNow.filter { it.id !in before }.take(5)
+                    // match finished downloads to Sonarr/Radarr so the notification can show the poster
+                    val art: Map<String, com.arrmada360.app.api.QueueEntry> = if (fresh.isEmpty()) emptyMap() else
+                        ConfigStore.services.filter { it.type == ServiceType.SONARR || it.type == ServiceType.RADARR || it.type == ServiceType.LIDARR || it.type == ServiceType.READARR }
+                            .flatMap { a -> try { com.arrmada360.app.api.ArrApi(a).queue() } catch (e: Exception) { emptyList() } }
+                            .filter { it.downloadId.isNotEmpty() }.associateBy { it.downloadId.lowercase() }
+                    fresh.forEach { d ->
                         val nid = (c.id + d.id).hashCode()
-                        Notifier.post(applicationContext, nid, "Download finished · ${c.name}", "${d.name}\n${com.arrmada360.app.ui.humanBytes(d.size)}" + if (d.category.isNotEmpty()) " · ${d.category}" else "", c.id,
-                            color = c.type.color.toInt(),
+                        val match = art[d.id.lowercase()]
+                        Notifier.post(applicationContext, nid, if (match != null) "Downloaded · ${match.subtitle.ifEmpty { d.name }}" else "Download finished · ${c.name}", "${d.name}\n${com.arrmada360.app.ui.humanBytes(d.size)}" + if (d.category.isNotEmpty()) " · ${d.category}" else "", c.id,
+                            color = c.type.color.toInt(), poster = match?.poster,
                             actions = listOf(Notifier.Action("Open downloads", Notifier.linkIntent(applicationContext, nid, "arrmada360://service/${c.id}"))))
                     }
                 }

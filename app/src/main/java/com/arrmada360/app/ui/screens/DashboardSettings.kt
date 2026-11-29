@@ -1,6 +1,7 @@
 package com.arrmada360.app.ui.screens
 
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.Downloading
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Mic
@@ -399,6 +400,11 @@ private fun CombinedCalendar(arrs: List<ServiceConfig>, nav: Navigator) {
         }
     }
     val names = listOf("All") + arrs.map { it.name }
+    var interactive by remember { mutableStateOf<Pair<ServiceConfig, CalEntry>?>(null) }
+    interactive?.let { (c, e) ->
+        val api = remember(c) { ArrApi(c) }
+        ReleasesSheet(api, "${e.title} ${e.subtitle}".trim(), if (c.type == ServiceType.RADARR) api.releaseQueryForItem(e.id) else api.releaseQueryForChild(e.id)) { interactive = null }
+    }
     Column {
         com.arrmada360.app.ui.ChipRow(names, filter, { filter = it }, Modifier.padding(vertical = 8.dp))
         com.arrmada360.app.ui.LoadableContent(l, empty = { it.isEmpty() }, emptyText = "Nothing coming up in the next 30 days") { all ->
@@ -419,6 +425,9 @@ private fun CombinedCalendar(arrs: List<ServiceConfig>, nav: Navigator) {
                                         Pill(fmtDate(e.date, withTime = e.date.length > 10).ifEmpty { "TBA" }, c.type.tint)
                                         if (e.hasFile) Pill("✓ Downloaded", Good)
                                     }
+                                }
+                                if (!e.hasFile && !com.arrmada360.app.data.Family.active) IconButton(onClick = { interactive = c to e }) {
+                                    Icon(androidx.compose.material.icons.Icons.Filled.ManageSearch, "Interactive search", tint = c.type.tint)
                                 }
                                 ServiceBadge(c.type, 30.dp, c.name)
                             }

@@ -211,7 +211,7 @@ fun ArrScreen(cfg: ServiceConfig, nav: Navigator, isRoot: Boolean, back: () -> U
                         }
                     }
                 }
-                1 -> QueueTab(api)
+                1 -> QueueTab(api, nav)
                 2 -> ArrAddContent(cfg, "", nav) { id -> if (id > 0) nav.push(Route.ArrDetail(cfg.id, id)) }
                 3 -> HistoryTab(api)
                 else -> ArrServerTab(api, nav)
@@ -681,14 +681,18 @@ private fun CalRow(e: CalEntry, onClick: () -> Unit, trailing: @Composable () ->
 
 // ------------------------------------------------------------ Queue
 @Composable
-private fun QueueTab(api: ArrApi) {
+private fun QueueTab(api: ArrApi, nav: Navigator? = null) {
     val l = rememberLoadable(api.cfg, autoRefreshMs = 5000) { api.queue() }
     var selected by remember { mutableStateOf<QueueEntry?>(null) }
+    var interactive by remember { mutableStateOf<Pair<String, Map<String, Any?>>?>(null) }
+    interactive?.let { (t, q) -> ReleasesSheet(api, t, q) { interactive = null } }
     LoadableContent(l, empty = { it.isEmpty() }, emptyText = "Queue is empty") { list ->
         LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(list, key = { it.id }) { q ->
                 Panel(Modifier.fillMaxWidth(), onClick = { selected = q }) {
-                    Column(Modifier.padding(12.dp)) {
+                    Row(Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp)) {
+                    if (q.poster != null) { Poster(q.poster, Modifier.width(48.dp), corner = 8.dp); }
+                    Column(Modifier.padding(start = 2.dp, end = 12.dp).padding(start = 10.dp)) {
                         Text(q.subtitle.ifEmpty { q.title }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         if (q.subtitle.isNotEmpty()) Text(q.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(8.dp))
@@ -701,6 +705,7 @@ private fun QueueTab(api: ArrApi) {
                         }
                         if (q.warning.isNotEmpty()) Text(q.warning, style = MaterialTheme.typography.labelSmall, color = Warn, maxLines = 3)
                     }
+                    }
                 }
             }
         }
@@ -711,10 +716,23 @@ private fun QueueTab(api: ArrApi) {
         var fromClient by remember { mutableStateOf(true) }
         AlertDialog(
             onDismissRequest = { selected = null },
-            title = { Text("Remove from queue?") },
+            title = { Text(q.subtitle.ifEmpty { "Queue item" }) },
             text = {
                 Column {
                     Text(q.title, style = MaterialTheme.typography.bodySmall)
+                    val query = when {
+                        api.type == ServiceType.RADARR && q.itemId > 0 -> api.releaseQueryForItem(q.itemId)
+                        q.childId > 0 -> api.releaseQueryForChild(q.childId)
+                        else -> null
+                    }
+                    if (query != null) TextButton(onClick = { selected = null; interactive = (q.subtitle.ifEmpty { q.title }) to query }) {
+                        Icon(Icons.Filled.ManageSearch, null); Text(" Pick a different release")
+                    }
+                    if (nav != null && q.itemId > 0) TextButton(onClick = { selected = null; nav.push(Route.ArrDetail(api.cfg.id, q.itemId)) }) {
+                        Icon(Icons.Filled.Info, null); Text(" Open ${api.itemWord.lowercase()}")
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    Text("Remove from queue", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(fromClient, { fromClient = it }); Text("Remove from download client") }
                     Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(block, { block = it }); Text("Blocklist release (search again)") }
                 }
