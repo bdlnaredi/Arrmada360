@@ -4,9 +4,14 @@ All notable changes to Arrmada360 are listed here, newest first.
 Every successful build on `main` is published as **`Arrmada360.apk`** in the [latest release](../../releases/latest).
 The app version is `1.0.<build number>`. The build number is shown in *Settings* and in the release title.
 
-Builds #2, #5, #10, #15, #18, #19, #29, #33, #35, #38, #43, #50 and #52 failed to compile in CI and were fixed straight away in builds #3, #6, #11, #16, #20, #30, #34, #36 and #39, so there is no APK for them.
+Builds #2, #5, #10, #15, #18, #19, #29, #33, #35, #38, #43, #50, #52 and #55 failed to compile in CI and were fixed straight away in builds #3, #6, #11, #16, #20, #30, #34, #36 and #39, so there is no APK for them.
 
 ---
+
+## [1.0.56] – build #56
+
+### Fixed
+- **GoatMediaStackarr and MediaHub accounts with two-step sign-in** can now be added. Arrmada360 asks for the code from your authenticator app (or a recovery code), then keeps the sign-in, encrypted, for about 30 days before asking again.
 
 ## [1.0.54] – build #54
 
