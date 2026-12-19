@@ -37,6 +37,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <!-- Share a magnet / torrent / nzb link into Arrmada360 -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

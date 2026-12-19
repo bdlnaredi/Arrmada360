@@ -4,4 +4,9 @@
     <string name="widget_upcoming_info">Upcoming movies and episodes</string>
     <string name="widget_actions_info">Quick shortcuts into Arrmada360</string>
     <string name="tile_downloads">Downloads</string>
+    <string name="sc_search">Search</string>
+    <string name="sc_search_long">Search movies and shows</string>
+    <string name="sc_downloads">Downloads</string>
+    <string name="sc_calendar">Calendar</string>
+    <string name="sc_inbox">Notifications</string>
 </resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@drawable/ic_w_search"
+        android:shortcutShortLabel="@string/sc_search" android:shortcutLongLabel="@string/sc_search_long">
+        <intent android:action="android.intent.action.VIEW" android:data="arrmada360://search"
+            android:targetPackage="com.arrmada360.app" android:targetClass="com.arrmada360.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="downloads" android:enabled="true" android:icon="@drawable/ic_w_download"
+        android:shortcutShortLabel="@string/sc_downloads" android:shortcutLongLabel="@string/sc_downloads">
+        <intent android:action="android.intent.action.VIEW" android:data="arrmada360://downloads"
+            android:targetPackage="com.arrmada360.app" android:targetClass="com.arrmada360.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="calendar" android:enabled="true" android:icon="@drawable/ic_w_calendar"
+        android:shortcutShortLabel="@string/sc_calendar" android:shortcutLongLabel="@string/sc_calendar">
+        <intent android:action="android.intent.action.VIEW" android:data="arrmada360://calendar"
+            android:targetPackage="com.arrmada360.app" android:targetClass="com.arrmada360.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="inbox" android:enabled="true" android:icon="@drawable/ic_w_movie"
+        android:shortcutShortLabel="@string/sc_inbox" android:shortcutLongLabel="@string/sc_inbox">
+        <intent android:action="android.intent.action.VIEW" android:data="arrmada360://inbox"
+            android:targetPackage="com.arrmada360.app" android:targetClass="com.arrmada360.app.MainActivity" />
+    </shortcut>
+</shortcuts>

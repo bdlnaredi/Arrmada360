@@ -84,6 +84,7 @@ sealed interface Route {
     data class Service(val id: String) : Route
     data class ArrDetail(val serviceId: String, val itemId: Int) : Route
     data object YearReview : Route
+    data object Inbox : Route
     data object Trackers : Route
     data object Help : Route
     data class StashScene(val serviceId: String, val sceneId: String) : Route
@@ -187,6 +188,8 @@ fun AppShell(pendingLink: String?, onLinkHandled: () -> Unit) {
                 "calendar" -> { DashboardNav.tab = 2; nav.root(Route.Dashboard) }
                 "server" -> { DashboardNav.tab = 3; nav.root(Route.Dashboard) }
                 "search" -> nav.root(Route.Search())
+                "downloads" -> { nav.root(Route.Dashboard); com.arrmada360.app.ui.screens.openDownloads(nav) }
+                "inbox" -> { nav.root(Route.Dashboard); nav.push(Route.Inbox) }
                 "health" -> nav.root(Route.Health)
                 "settings" -> nav.root(Route.Settings)
                 "updates" -> { nav.root(Route.Dashboard); nav.push(Route.Updates) }
@@ -233,7 +236,7 @@ fun AppShell(pendingLink: String?, onLinkHandled: () -> Unit) {
 
 /** What family members are allowed to open. */
 private fun familyAllows(r: Route): Boolean = when (r) {
-    Route.Dashboard, Route.YearReview, Route.Changelog, Route.Help -> true
+    Route.Dashboard, Route.YearReview, Route.Changelog, Route.Help, Route.Inbox -> true
     is Route.ClipFinder, is Route.LinkLookup, is Route.ArrDetail, is Route.Person -> true
     is Route.Service -> com.arrmada360.app.data.Family.canOpen(r.id)
     is Route.Search -> true
@@ -250,6 +253,7 @@ private fun RouteContent(r: Route, nav: Navigator) {
         is Route.ClipFinder -> com.arrmada360.app.ui.screens.ClipFinderScreen(r.uri, r.mime, nav, back)
         is Route.Person -> com.arrmada360.app.ui.screens.PersonScreen(r.id, r.name, nav, back)
         Route.Help -> com.arrmada360.app.ui.screens.HelpScreen(nav, back)
+        Route.Inbox -> com.arrmada360.app.ui.screens.InboxScreen(nav, back)
         Route.Trackers -> com.arrmada360.app.ui.screens.TrackersScreen(nav, back)
         is Route.StashScene -> ConfigStore.get(r.serviceId)?.let { cfg ->
             ServiceTheme(cfg.type, ConfigStore.amoled) { com.arrmada360.app.ui.screens.StashSceneScreen(cfg, r.sceneId, nav, back) }

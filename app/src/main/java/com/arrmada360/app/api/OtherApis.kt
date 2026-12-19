@@ -385,6 +385,33 @@ class TautulliApi(val cfg: ServiceConfig) {
             d.int("stream_count_direct_play"), d.int("stream_count_direct_stream"), d.int("stream_count_transcode"))
     }
 
+    data class ResumeItem(val title: String, val subtitle: String, val user: String, val percent: Int, val thumb: String?, val ratingKey: String, val date: Long, val movie: Boolean)
+
+    /** Partly watched titles (5–90 %) from the last 30 days, newest first, one per show or movie. */
+    suspend fun continueWatching(): List<ResumeItem> {
+        val rows = (cmd("get_history", mapOf("length" to 300)).obj("data")?.arr("data") ?: JSONArray()).objects()
+        val cutoff = System.currentTimeMillis() / 1000 - 30 * 86400
+        val finished = rows.filter { it.int("percent_complete") >= 90 || it.int("watched_status") == 1 }.map { it.str("rating_key") }.toSet()
+        return rows.asSequence()
+            .filter { it.long("date") >= cutoff && it.int("percent_complete") in 5..89 && it.str("rating_key") !in finished }
+            .filter { it.str("media_type") == "movie" || it.str("media_type") == "episode" }
+            .distinctBy { if (it.str("media_type") == "episode") "s" + it.str("grandparent_rating_key") + it.str("user") else "m" + it.str("rating_key") + it.str("user") }
+            .take(20)
+            .map { h ->
+                val ep = h.str("media_type") == "episode"
+                ResumeItem(
+                    title = if (ep) h.str("grandparent_title") else h.str("title"),
+                    subtitle = if (ep) "S%s · E%s · %s".format(h.str("parent_media_index"), h.str("media_index"), h.str("title")) else h.str("year"),
+                    user = h.str("friendly_name"), percent = h.int("percent_complete"),
+                    thumb = imageUrl(if (ep) h.str("grandparent_thumb") else h.str("thumb")),
+                    ratingKey = h.str("rating_key"), date = h.long("date"), movie = !ep,
+                )
+            }.toList()
+    }
+
+    /** Plex server id, for links that open a title in Plex. */
+    suspend fun plexMachineId(): String = cmd("get_server_identity").obj("data")?.str("machine_identifier").orEmpty()
+
     fun artUrl(art: String): String? = if (art.isEmpty()) null
     else buildUrl("${cfg.baseUrl}/api/v2", mapOf("apikey" to cfg.apiKey, "cmd" to "pms_image_proxy", "img" to art, "width" to 900, "height" to 500, "opacity" to 100)).toString()
 

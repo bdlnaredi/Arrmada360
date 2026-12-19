@@ -82,6 +82,7 @@ object Notifier {
 
     fun post(ctx: Context, id: Int, title: String, text: String, serviceId: String?, link: String? = null,
              poster: String? = null, backdrop: String? = null, actions: List<Action> = emptyList(), color: Int? = null) {
+        try { com.arrmada360.app.data.Inbox.add(title, text, link, serviceId) } catch (e: Exception) { }
         if (!canPost(ctx)) return
         ensureChannel(ctx)
         val large = bitmap(poster)

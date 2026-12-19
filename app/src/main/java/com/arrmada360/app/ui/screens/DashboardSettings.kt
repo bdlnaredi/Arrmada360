@@ -1,6 +1,9 @@
 package com.arrmada360.app.ui.screens
 
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Badge
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.Downloading
@@ -158,6 +161,12 @@ fun DashboardScreen(nav: Navigator) {
         tabs = if (instances.size > 1 && !searching) instances.map { it.name } else emptyList(), selectedTab = pick, onTab = { pick = it },
         titleContent = { DashboardSearchBar(query, { query = it }) },
         actions = {
+            val unread = com.arrmada360.app.data.Inbox.unread
+            IconButton(onClick = { nav.push(Route.Inbox) }) {
+                BadgedBox(badge = { if (unread > 0) Badge { Text(if (unread > 99) "99+" else "$unread") } }) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.Notifications, "Notifications", tint = MaterialTheme.colorScheme.onSurface)
+                }
+            }
             if (services.any { it.type.isDownloader }) IconButton(onClick = { openDownloads(nav) }) {
                 Icon(androidx.compose.material.icons.Icons.Filled.Downloading, "Downloads", tint = MaterialTheme.colorScheme.onSurface)
             }
