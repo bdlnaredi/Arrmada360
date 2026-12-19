@@ -25,10 +25,39 @@ data class GoatEngine(val key: String, val name: String, val version: String, va
 data class GoatStatus(val vpnState: String, val vpnInfo: String, val engines: List<GoatEngine>, val updates: List<String>)
 data class HubLogLine(val t: Long, val level: String, val src: String, val msg: String)
 
-/** MediaHub and GoatMediaStackarr (same server underneath): signs in with name + password and keeps the session cookie. */
+/** Waiting for the 6-digit code from the user's authenticator app (shown as a dialog over the whole app). */
+object HubTwoStep {
+    var pending by androidx.compose.runtime.mutableStateOf<Pair<ServiceConfig, String>?>(null)
+    /** Bumped after a successful code so open screens reload. */
+    var signedInVersion by androidx.compose.runtime.mutableIntStateOf(0)
+}
+
+class TwoStepNeeded(val service: String) : Exception("Enter the two-step code from your authenticator app to sign in to $service")
+
+/** MediaHub and GoatMediaStackarr (same server underneath): signs in with name + password (+ two-step code) and keeps the session. */
 class HubApi(val cfg: ServiceConfig) {
     private val client = Http.client(cfg.trustAllCerts)
     companion object { private val cookies = ConcurrentHashMap<String, String>() }
+
+    private fun savedSid(): String? = cookies[cfg.id] ?: com.arrmada360.app.data.ConfigStore.getSecret("hubSid_" + cfg.id).takeIf { it.startsWith("sid=") }?.also { cookies[cfg.id] = it }
+    private fun keepSid(sid: String) { cookies[cfg.id] = sid; com.arrmada360.app.data.ConfigStore.putSecret("hubSid_" + cfg.id, sid) }
+    private fun dropSid() { cookies.remove(cfg.id); com.arrmada360.app.data.ConfigStore.putSecret("hubSid_" + cfg.id, "") }
+
+    /** Second step: the code from the authenticator app (or a recovery code). */
+    suspend fun finishTwoStep(ticket: String, code: String) {
+        val req = Request.Builder().url("${cfg.baseUrl}/api/login/2fa")
+            .post(JSONObject().put("ticket", ticket).put("code", code.trim()).toString().jsonBody()).build()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            client.newCall(req).execute().use { r ->
+                val text = r.body?.string().orEmpty()
+                if (!r.isSuccessful) throw Exception(try { JSONObject(text).optString("error").ifEmpty { "Code not accepted" } } catch (e: Exception) { "Code not accepted" })
+                val sid = r.headers("Set-Cookie").firstOrNull { it.startsWith("sid=") }?.substringBefore(';') ?: throw Exception("Signed in, but no session came back")
+                keepSid(sid)
+            }
+        }
+        HubTwoStep.pending = null
+        HubTwoStep.signedInVersion++
+    }
 
     private suspend fun signIn(): String {
         val body = JSONObject().put("name", cfg.username).put("password", cfg.password).toString()
@@ -37,21 +66,24 @@ class HubApi(val cfg: ServiceConfig) {
             client.newCall(req).execute().use { r ->
                 val text = r.body?.string().orEmpty()
                 if (!r.isSuccessful) throw ApiException(r.code, text)
-                if (JSONObject(text.ifEmpty { "{}" }).optBoolean("twofa"))
-                    throw Exception("Two-step sign-in is on for this account. Make a separate admin account without it for Arrmada360.")
+                val o = JSONObject(text.ifEmpty { "{}" })
+                if (o.optBoolean("twofa")) {
+                    HubTwoStep.pending = cfg to o.optString("ticket")
+                    throw TwoStepNeeded(cfg.name)
+                }
                 val sid = r.headers("Set-Cookie").firstOrNull { it.startsWith("sid=") }?.substringBefore(';') ?: throw Exception("Signed in, but no session came back")
-                cookies[cfg.id] = sid
+                keepSid(sid)
                 sid
             }
         }
     }
 
     private suspend fun call(path: String, method: String = "GET", body: JSONObject? = null, retry: Boolean = true): String {
-        val sid = cookies[cfg.id] ?: signIn()
+        val sid = savedSid() ?: signIn()
         val b = Request.Builder().url("${cfg.baseUrl}$path").header("Cookie", sid)
         when (method) { "POST" -> b.post((body ?: JSONObject()).toString().jsonBody()); "PUT" -> b.put((body ?: JSONObject()).toString().jsonBody()) }
         return try { Http.exec(client, b.build()) } catch (e: ApiException) {
-            if (e.code == 401 && retry) { cookies.remove(cfg.id); call(path, method, body, false) }
+            if (e.code == 401 && retry) { dropSid(); call(path, method, body, false) }
             else if (e.code == 403) throw Exception("This account isn't an admin on ${cfg.name}")
             else throw e
         }

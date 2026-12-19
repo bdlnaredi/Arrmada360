@@ -52,7 +52,7 @@ fun HubScreen(cfg: ServiceConfig, nav: Navigator, isRoot: Boolean, back: () -> U
                 "Activity" -> HubActivity(api)
                 else -> GenericServerTab(cfg, nav) {
                     item {
-                        Text("Arrmada360 signs in to ${cfg.type.label} with your name and password, like the web page does. Use an admin account without two-step sign-in.",
+                        Text("Arrmada360 signs in to ${cfg.type.label} with your name and password, like the web page does. If two-step sign-in is on, Arrmada360 asks for your code and then stays signed in for about 30 days.",
                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                     }
                 }
@@ -63,8 +63,8 @@ fun HubScreen(cfg: ServiceConfig, nav: Navigator, isRoot: Boolean, back: () -> U
 
 @Composable
 private fun HubOverview(api: HubApi) {
-    val att = rememberLoadable(api.cfg, "hub-att", autoRefreshMs = 60000) { api.attention() }
-    val apps = rememberLoadable(api.cfg, "hub-apps", autoRefreshMs = 60000) { api.apps() }
+    val att = rememberLoadable(api.cfg, "hub-att", com.arrmada360.app.api.HubTwoStep.signedInVersion, autoRefreshMs = 60000) { api.attention() }
+    val apps = rememberLoadable(api.cfg, "hub-apps", com.arrmada360.app.api.HubTwoStep.signedInVersion, autoRefreshMs = 60000) { api.apps() }
     val ver = rememberLoadable(api.cfg, "hub-ver") { api.version() }
     LoadableContent(apps) { list ->
         LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -122,7 +122,7 @@ private fun HubOverview(api: HubApi) {
 
 @Composable
 private fun GoatStack(api: HubApi) {
-    val l = rememberLoadable(api.cfg, "goat-status", autoRefreshMs = 30000) { api.goatStatus() }
+    val l = rememberLoadable(api.cfg, "goat-status", com.arrmada360.app.api.HubTwoStep.signedInVersion, autoRefreshMs = 30000) { api.goatStatus() }
     val run = rememberRunner()
     var confirm by remember { mutableStateOf<GoatEngine?>(null) }
     LoadableContent(l) { st ->
@@ -180,7 +180,7 @@ private val tFmt = DateTimeFormatter.ofPattern("d MMM HH:mm:ss")
 
 @Composable
 private fun GoatLogs(api: HubApi) {
-    val sources = rememberLoadable(api.cfg, "goat-logsrc") { listOf("all" to "All apps") + api.logSources() }
+    val sources = rememberLoadable(api.cfg, "goat-logsrc", com.arrmada360.app.api.HubTwoStep.signedInVersion) { listOf("all" to "All apps") + api.logSources() }
     var src by rememberSaveable { mutableIntStateOf(0) }
     var errors by rememberSaveable { mutableStateOf(false) }
     var q by rememberSaveable { mutableStateOf("") }
@@ -218,8 +218,8 @@ private fun GoatLogs(api: HubApi) {
 @Composable
 private fun HubActivity(api: HubApi) {
     val run = rememberRunner()
-    val sess = rememberLoadable(api.cfg, "hub-sess") { api.sessions() }
-    val audit = rememberLoadable(api.cfg, "hub-audit") { api.audit() }
+    val sess = rememberLoadable(api.cfg, "hub-sess", com.arrmada360.app.api.HubTwoStep.signedInVersion) { api.sessions() }
+    val audit = rememberLoadable(api.cfg, "hub-audit", com.arrmada360.app.api.HubTwoStep.signedInVersion) { api.audit() }
     LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { SectionTitle("Signed-in devices") }
         val s = sess.data

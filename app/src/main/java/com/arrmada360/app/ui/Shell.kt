@@ -442,6 +442,7 @@ fun AppRoot(pendingLink: String?, onLinkHandled: () -> Unit) {
     AppTheme(ConfigStore.amoled) {
         if (!onboarded) com.arrmada360.app.ui.screens.Onboarding()
         else AppShell(pendingLink, onLinkHandled)
+        com.arrmada360.app.ui.screens.TwoStepDialog()
         if (ConfigStore.vaultError) androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
             title = { androidx.compose.material3.Text("Your apps need restoring") },
