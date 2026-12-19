@@ -48,6 +48,8 @@ import com.arrmada360.app.api.stats
 import com.arrmada360.app.data.ServiceConfig
 import com.arrmada360.app.ui.Bad
 import com.arrmada360.app.ui.ChipRow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.arrmada360.app.ui.Accent
 import com.arrmada360.app.ui.Accent2
 import com.arrmada360.app.ui.Good
