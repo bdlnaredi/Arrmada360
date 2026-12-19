@@ -13,6 +13,8 @@ import com.arrmada360.app.net.obj
 import com.arrmada360.app.net.objects
 import com.arrmada360.app.net.str
 import okhttp3.Request
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
