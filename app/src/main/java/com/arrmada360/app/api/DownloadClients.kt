@@ -43,7 +43,22 @@ data class DlItem(
     val addedOn: Long = 0,
     /** Seconds spent seeding, or -1 when the client doesn't say. */
     val seedTime: Long = -1,
+    /** Tracker host (e.g. "iptorrents.com"), empty when unknown. */
+    val tracker: String = "",
+    val uploaded: Long = -1,
+    val downloaded: Long = -1,
 )
+
+/** "https://tracker.example.org:443/announce?passkey=…" → "example.org" (keeps the passkey out of the app). */
+fun trackerHost(url: String): String {
+    val h = url.substringAfter("://", url).substringBefore('/').substringBefore(':').substringBefore('?').lowercase()
+    if (h.isEmpty()) return ""
+    val parts = h.split('.').filter { it.isNotEmpty() }
+    if (parts.size <= 2 || parts.all { it.all(Char::isDigit) }) return h
+    // keep two labels, or three for co.uk-style endings
+    val tail = if (parts[parts.size - 2].length <= 3 && parts.last().length == 2) 3 else 2
+    return parts.takeLast(tail).joinToString(".")
+}
 
 data class DlSnapshot(val items: List<DlItem>, val dlSpeed: Long, val upSpeed: Long, val globalPaused: Boolean = false, val freeSpace: Long = -1)
 
@@ -221,6 +236,7 @@ class QbitClient(override val cfg: ServiceConfig) : DownloadClient, RssClient {
                 eta = o.long("eta").let { if (it >= 8640000) -1 else it }, category = o.str("category"),
                 ratio = o.dbl("ratio"), error = st == "error" || st == "missingFiles", addedOn = o.long("added_on"),
                 seedTime = if (o.has("seeding_time")) o.long("seeding_time") else -1,
+                tracker = trackerHost(o.str("tracker")), uploaded = o.long("uploaded"), downloaded = o.long("downloaded"),
             )
         }
         val t = JSONObject(call("transfer/info"))
@@ -384,7 +400,7 @@ class TransmissionClient(override val cfg: ServiceConfig) : DownloadClient {
     }
 
     override suspend fun snapshot(): DlSnapshot {
-        val fields = JSONArray(listOf("id", "name", "percentDone", "status", "rateDownload", "rateUpload", "totalSize", "eta", "uploadRatio", "error", "labels", "addedDate", "leftUntilDone", "secondsSeeding"))
+        val fields = JSONArray(listOf("id", "name", "percentDone", "status", "rateDownload", "rateUpload", "totalSize", "eta", "uploadRatio", "error", "labels", "addedDate", "leftUntilDone", "secondsSeeding", "trackers", "uploadedEver", "downloadedEver"))
         val list = rpc("torrent-get", JSONObject().put("fields", fields)).arr("torrents").objects().map { o ->
             val st = o.int("status")
             DlItem(
@@ -395,6 +411,8 @@ class TransmissionClient(override val cfg: ServiceConfig) : DownloadClient {
                 eta = o.long("eta"), category = o.arr("labels").optString(0, ""), ratio = o.dbl("uploadRatio"),
                 error = o.int("error") != 0, addedOn = o.long("addedDate"),
                 seedTime = if (o.has("secondsSeeding")) o.long("secondsSeeding") else -1,
+                tracker = trackerHost(o.optJSONArray("trackers")?.optJSONObject(0)?.optString("announce").orEmpty()),
+                uploaded = o.long("uploadedEver"), downloaded = o.long("downloadedEver"),
             )
         }
         val s = rpc("session-stats")
@@ -461,7 +479,7 @@ class DelugeClient(override val cfg: ServiceConfig) : DownloadClient {
     }
 
     override suspend fun snapshot(): DlSnapshot {
-        val fields = JSONArray(listOf("name", "progress", "state", "download_payload_rate", "upload_payload_rate", "total_wanted", "eta", "ratio", "label", "time_added", "message", "seeding_time"))
+        val fields = JSONArray(listOf("name", "progress", "state", "download_payload_rate", "upload_payload_rate", "total_wanted", "eta", "ratio", "label", "time_added", "message", "seeding_time", "tracker_host", "total_uploaded", "all_time_download"))
         val res = call("web.update_ui", JSONArray().put(fields).put(JSONObject())) as? JSONObject ?: JSONObject()
         val torrents = res.obj("torrents") ?: JSONObject()
         val list = torrents.keys().asSequence().mapNotNull { hash ->
@@ -474,6 +492,7 @@ class DelugeClient(override val cfg: ServiceConfig) : DownloadClient {
                 size = o.long("total_wanted"), eta = o.long("eta").let { if (it <= 0) -1 else it },
                 category = o.str("label"), ratio = o.dbl("ratio"), error = st == "Error", addedOn = o.long("time_added"),
                 seedTime = if (o.has("seeding_time")) o.long("seeding_time") else -1,
+                tracker = trackerHost(o.str("tracker_host")), uploaded = o.long("total_uploaded"), downloaded = o.long("all_time_download"),
             )
         }.toList()
         val stats = res.obj("stats")
@@ -522,7 +541,8 @@ class RutorrentClient(override val cfg: ServiceConfig) : DownloadClient, RssClie
 
     override suspend fun snapshot(): DlSnapshot {
         // ask for the "finished at" time as an extra last column so the seeding manager knows how long it has seeded
-        val o = JSONObject(try { post("plugins/httprpc/action.php", listOf("mode" to "list", "cmd" to "d.timestamp.finished=")) } catch (e: Exception) { action("list") })
+        val o = JSONObject(try { post("plugins/httprpc/action.php", listOf("mode" to "list", "cmd" to "d.timestamp.finished=", "cmd" to "d.tracker_domain=")) }
+            catch (e: Exception) { try { post("plugins/httprpc/action.php", listOf("mode" to "list", "cmd" to "d.timestamp.finished=")) } catch (e2: Exception) { action("list") } })
         val t = o.optJSONObject("t") ?: JSONObject()
         val now = System.currentTimeMillis() / 1000
         var dl = 0L
@@ -552,7 +572,9 @@ class RutorrentClient(override val cfg: ServiceConfig) : DownloadClient, RssClie
                 paused = !started || !active, done = complete, dlSpeed = downRate, upSpeed = upRate, size = size,
                 eta = etaOf(l(19), downRate), category = try { URLDecoder.decode(s(14), "UTF-8") } catch (e: Exception) { s(14) },
                 ratio = l(10) / 1000.0, error = msg.isNotEmpty() && !msg.contains("Tracker: [Success", true), addedOn = l(26),
-                seedTime = a.optString(a.length() - 1).toLongOrNull()?.takeIf { complete && it in 1_000_000_000L..now }?.let { now - it } ?: -1,
+                seedTime = (0 until a.length()).reversed().take(2).mapNotNull { a.optString(it).toLongOrNull() }.firstOrNull()?.takeIf { complete && it in 1_000_000_000L..now }?.let { now - it } ?: -1,
+                tracker = a.optString(a.length() - 1).takeIf { it.contains('.') && it.toLongOrNull() == null }?.let { trackerHost(it) }.orEmpty(),
+                uploaded = l(9), downloaded = l(8),
             )
         }.toList()
         return DlSnapshot(list, dl, ul)

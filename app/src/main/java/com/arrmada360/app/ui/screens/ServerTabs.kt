@@ -47,6 +47,9 @@ import com.arrmada360.app.api.searchHistory
 import com.arrmada360.app.api.stats
 import com.arrmada360.app.data.ServiceConfig
 import com.arrmada360.app.ui.Bad
+import com.arrmada360.app.ui.ChipRow
+import com.arrmada360.app.ui.Accent
+import com.arrmada360.app.ui.Accent2
 import com.arrmada360.app.ui.Good
 import com.arrmada360.app.ui.LoadableContent
 import com.arrmada360.app.ui.MenuRow
@@ -109,31 +112,61 @@ fun DownloaderServerTab(cfg: ServiceConfig, nav: Navigator) {
 // ------------------------------------------------------------ Prowlarr
 @Composable
 fun ProwlarrStatsTab(api: ProwlarrApi) {
-    val l = rememberLoadable(api.cfg, "pstats") { api.stats() }
-    LoadableContent(l, empty = { it.isEmpty() }, emptyText = "No stats yet") { list ->
-        val maxQ = (list.maxOfOrNull { it.queries } ?: 1).coerceAtLeast(1)
-        LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatTile("Queries", list.sumOf { it.queries }.toString(), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    StatTile("Grabs", list.sumOf { it.grabs }.toString(), Good, Modifier.weight(1f))
-                    StatTile("Failed", list.sumOf { it.failed }.toString(), Bad, Modifier.weight(1f))
-                }
+    var range by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(2) }
+    var sort by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    val days = listOf(7, 30, null)[range]
+    val l = rememberLoadable(api.cfg, "pstats", range) { api.stats(days) }
+    androidx.compose.foundation.layout.Column {
+        ChipRow(listOf("7 days", "30 days", "All time"), range, { range = it }, Modifier.padding(top = 6.dp))
+        ChipRow(listOf("Most grabs", "Most searched", "Most failures", "Slowest"), sort, { sort = it })
+        LoadableContent(l, empty = { it.isEmpty() }, emptyText = "No stats yet") { all ->
+            fun failPct(s: com.arrmada360.app.api.IndexerStat) = if (s.queries > 0) s.failed * 100 / s.queries else 0
+            fun grabPct(s: com.arrmada360.app.api.IndexerStat) = if (s.queries > 0) s.grabs * 100.0 / s.queries else 0.0
+            val list = when (sort) {
+                1 -> all.sortedByDescending { it.queries }
+                2 -> all.sortedByDescending { failPct(it) }
+                3 -> all.sortedByDescending { it.avgMs }
+                else -> all.sortedByDescending { it.grabs }
             }
-            items(list) { s ->
-                Panel(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(s.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                            Pill("${s.avgMs} ms", if (s.avgMs < 1500) Good else Warn)
+            val maxG = (all.maxOfOrNull { it.grabs } ?: 1).coerceAtLeast(1)
+            LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatTile("Searches", all.sumOf { it.queries }.toString(), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                        StatTile("Grabs", all.sumOf { it.grabs }.toString(), Good, Modifier.weight(1f))
+                        StatTile("Failed", all.sumOf { it.failed + it.failedGrabs }.toString(), Bad, Modifier.weight(1f))
+                    }
+                }
+                val best = all.filter { it.queries >= 20 }.maxByOrNull { grabPct(it) }
+                val worst = all.filter { it.queries >= 20 }.maxByOrNull { failPct(it) }?.takeIf { failPct(it) >= 10 }
+                if (best != null || worst != null) item {
+                    Panel(Modifier.fillMaxWidth(), tint = Accent) {
+                        Column(Modifier.padding(12.dp)) {
+                            best?.let { Text("⭐ ${it.name} delivers most: %.1f%% of its searches end in a grab".format(grabPct(it)), style = MaterialTheme.typography.bodySmall) }
+                            worst?.let { Text("⚠ ${it.name} fails ${failPct(it)}% of searches – check its login or cookie in Prowlarr", style = MaterialTheme.typography.bodySmall, color = Warn) }
                         }
-                        Spacer(Modifier.size(6.dp))
-                        ProgressBar(s.queries.toFloat() / maxQ, height = 6.dp)
-                        Spacer(Modifier.size(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Pill("${s.queries} queries")
-                            Pill("${s.grabs} grabs", Good)
-                            if (s.failed > 0) Pill("${s.failed} failed", Bad)
+                    }
+                }
+                items(list) { s ->
+                    val fp = failPct(s)
+                    Panel(Modifier.fillMaxWidth(), tint = if (fp >= 25) Bad else null) {
+                        Column(Modifier.padding(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(s.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                                Pill("${s.avgMs} ms", if (s.avgMs < 1500) Good else if (s.avgMs < 4000) Warn else Bad)
+                            }
+                            Spacer(Modifier.size(6.dp))
+                            ProgressBar(s.grabs.toFloat() / maxG, Good, height = 6.dp)
+                            Spacer(Modifier.size(6.dp))
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Pill("${s.grabs} grabs", Good)
+                                Pill("${s.queries} searches")
+                                Pill("%.1f%% grab rate".format(grabPct(s)), Accent)
+                                if (s.rss > 0) Pill("${s.rss} RSS", Accent2)
+                                if (s.failed > 0) Pill("${s.failed} failed ($fp%)", if (fp >= 25) Bad else Warn)
+                                if (s.failedGrabs > 0) Pill("${s.failedGrabs} failed grabs", Bad)
+                                if (s.failedAuth > 0) Pill("${s.failedAuth} login failures", Bad)
+                            }
                         }
                     }
                 }

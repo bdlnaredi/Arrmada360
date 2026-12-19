@@ -62,6 +62,12 @@ enum class ServiceType(
         "Uptime Kuma → Settings → API Keys → Add API key. Optional: a status page slug shows 24h uptime bars."),
     STASH("Stasharr / Stash", "St", 0xFF60A5FA, 0xFF8B5CF6, "stash", 2704, AuthKind.API_KEY, Category.TOOLS, "Scene library & tasks (artwork hidden by default)",
         "Stash → Settings → Security → API Key (leave blank if no login is set)"),
+    GOAT("GoatMediaStackarr", "GM", 0xFF22C55E, 0xFF15803D, "https://raw.githubusercontent.com/bdlnaredi/goatmediastackarr/main/docs/logo/logo-1024.png", 2806, AuthKind.USER_PASS, Category.SERVER,
+        "Your all-in-one stack: apps, VPN, restarts, logs, cross-seed", "Use your GoatMediaStackarr admin name and password"),
+    MEDIAHUB("MediaHub", "MH", 0xFF38BDF8, 0xFF6366F1, "https://raw.githubusercontent.com/bdlnaredi/mediahub/main/public/icon-192.png", 5080, AuthKind.USER_PASS, Category.SERVER,
+        "Your MediaHub: apps, attention, sign-ins and activity", "Use your MediaHub admin name and password"),
+    CROSS_SEED("cross-seed", "XS", 0xFFA78BFA, 0xFF7C3AED, "cross-seed", 2468, AuthKind.API_KEY, Category.TOOLS,
+        "Find your torrents on other trackers", "cross-seed's config.js → apiKey (or run: cross-seed api-key)"),
     NAMER("Namer", "Nm", 0xFFEC4899, 0xFFA855F7, "namer", 6980, AuthKind.NONE, Category.TOOLS, "ThePornDB renamer",
         "Namer's web UI (watchdog mode, web = True in namer.cfg). Include web_root in the address if you set one.");
 
@@ -70,6 +76,7 @@ enum class ServiceType(
 
     /** Official app logo from the open-source dashboard-icons project (Apache-2.0), loaded at runtime. */
     fun logoUrl(name: String? = null): String {
+        if (logo.startsWith("http")) return logo
         val slug = if (this == SEERR && name != null && name.contains("jelly", true)) "jellyseerr" else logo
         return "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/$slug.png"
     }

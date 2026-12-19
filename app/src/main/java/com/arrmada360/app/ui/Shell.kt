@@ -84,6 +84,7 @@ sealed interface Route {
     data class Service(val id: String) : Route
     data class ArrDetail(val serviceId: String, val itemId: Int) : Route
     data object YearReview : Route
+    data object Trackers : Route
     data object Help : Route
     data class StashScene(val serviceId: String, val sceneId: String) : Route
     data class Person(val id: Int, val name: String) : Route
@@ -249,6 +250,7 @@ private fun RouteContent(r: Route, nav: Navigator) {
         is Route.ClipFinder -> com.arrmada360.app.ui.screens.ClipFinderScreen(r.uri, r.mime, nav, back)
         is Route.Person -> com.arrmada360.app.ui.screens.PersonScreen(r.id, r.name, nav, back)
         Route.Help -> com.arrmada360.app.ui.screens.HelpScreen(nav, back)
+        Route.Trackers -> com.arrmada360.app.ui.screens.TrackersScreen(nav, back)
         is Route.StashScene -> ConfigStore.get(r.serviceId)?.let { cfg ->
             ServiceTheme(cfg.type, ConfigStore.amoled) { com.arrmada360.app.ui.screens.StashSceneScreen(cfg, r.sceneId, nav, back) }
         } ?: EmptyBox("Service missing")
@@ -319,6 +321,8 @@ private fun ServiceRoot(cfg: ServiceConfig, nav: Navigator, isRoot: Boolean, bac
         cfg.type == ServiceType.WHISPARR -> com.arrmada360.app.ui.screens.WhisparrGate(cfg) { ArrScreen(cfg, nav, isRoot, back) }
         cfg.type.isArr -> ArrScreen(cfg, nav, isRoot, back)
         cfg.type == ServiceType.UPTIME_KUMA -> com.arrmada360.app.ui.screens.KumaScreen(cfg, nav, isRoot, back)
+        cfg.type == ServiceType.GOAT || cfg.type == ServiceType.MEDIAHUB -> com.arrmada360.app.ui.screens.HubScreen(cfg, nav, isRoot, back)
+        cfg.type == ServiceType.CROSS_SEED -> com.arrmada360.app.ui.screens.CrossSeedScreen(cfg, nav, isRoot, back)
         cfg.type == ServiceType.STASH -> com.arrmada360.app.ui.screens.StashScreen(cfg, nav, isRoot, back)
         cfg.type.isDownloader -> DownloadsScreen(cfg, nav, isRoot, back)
         cfg.type.isIndexer -> IndexerScreen(cfg, nav, isRoot, back)

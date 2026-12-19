@@ -99,13 +99,15 @@ class ProwlarrApi(val cfg: ServiceConfig) {
     }
 }
 
-data class IndexerStat(val name: String, val queries: Int, val grabs: Int, val failed: Int, val avgMs: Int)
+data class IndexerStat(val name: String, val queries: Int, val grabs: Int, val failed: Int, val avgMs: Int, val failedGrabs: Int = 0, val rss: Int = 0, val auth: Int = 0, val failedAuth: Int = 0)
 data class SearchHistory(val event: String, val query: String, val indexer: String, val date: String, val ok: Boolean)
 
-suspend fun ProwlarrApi.stats(): List<IndexerStat> {
-    val s = Http.exec(Http.client(cfg.trustAllCerts), Request.Builder().url(buildUrl("${cfg.baseUrl}/api/v1/indexerstats")).header("X-Api-Key", cfg.apiKey).build())
+suspend fun ProwlarrApi.stats(days: Int? = null): List<IndexerStat> {
+    val q = if (days == null) emptyMap() else mapOf("startDate" to java.time.Instant.now().minusSeconds(days * 86400L).toString(), "endDate" to java.time.Instant.now().toString())
+    val s = Http.exec(Http.client(cfg.trustAllCerts), Request.Builder().url(buildUrl("${cfg.baseUrl}/api/v1/indexerstats", q)).header("X-Api-Key", cfg.apiKey).build())
     return JSONObject(s).arr("indexers").objects().map {
-        IndexerStat(it.str("indexerName"), it.int("numberOfQueries"), it.int("numberOfGrabs"), it.int("numberOfFailedQueries"), it.int("averageResponseTime"))
+        IndexerStat(it.str("indexerName"), it.int("numberOfQueries"), it.int("numberOfGrabs"), it.int("numberOfFailedQueries"), it.int("averageResponseTime"),
+            it.int("numberOfFailedGrabs"), it.int("numberOfRssQueries"), it.int("numberOfAuthQueries"), it.int("numberOfFailedAuthQueries"))
     }.sortedByDescending { it.queries }
 }
 
@@ -649,6 +651,8 @@ object ServiceTester {
     suspend fun test(cfg: ServiceConfig): String = when (cfg.type) {
         ServiceType.SONARR, ServiceType.RADARR, ServiceType.LIDARR, ServiceType.READARR, ServiceType.WHISPARR -> ArrApi(cfg).status()
         ServiceType.UPTIME_KUMA -> KumaApi(cfg).status()
+        ServiceType.GOAT, ServiceType.MEDIAHUB -> HubApi(cfg).status()
+        ServiceType.CROSS_SEED -> CrossSeedApi(cfg).status()
         ServiceType.STASH -> StashApi(cfg).status()
         ServiceType.PROWLARR -> ProwlarrApi(cfg).status()
         ServiceType.JACKETT -> JackettApi(cfg).status()

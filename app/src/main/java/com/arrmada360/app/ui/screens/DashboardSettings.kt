@@ -1,6 +1,7 @@
 package com.arrmada360.app.ui.screens
 
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.Downloading
 import androidx.compose.material.icons.filled.ImageSearch
@@ -528,6 +529,19 @@ fun ServerInfoTab(services: List<ServiceConfig>, nav: Navigator) {
                         Text("Seeding manager", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Text(if (com.arrmada360.app.notify.SeedRules.autoClean) "Auto-clean on" else "Ratio & seed time", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                }
+            }
+        }
+        if (downloaders.any { it.type in com.arrmada360.app.notify.SeedRules.torrentTypes }) item(key = "trackers") {
+            Panel(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth(), tint = Accent2, onClick = { nav.push(Route.Trackers) }) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.Hub, null, tint = Accent2)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Trackers", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Ratio per tracker, hit-and-run protection, cross-seed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
                 }
             }
         }

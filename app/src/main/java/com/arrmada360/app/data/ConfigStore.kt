@@ -360,7 +360,8 @@ fun ServiceConfig.display(): String {
         ServiceType.RADARR -> "Movies"; ServiceType.SONARR -> "TV Shows"; ServiceType.LIDARR -> "Music"; ServiceType.READARR -> "Books"
         ServiceType.PROWLARR, ServiceType.JACKETT -> "Indexers"; ServiceType.SEERR -> "Requests"; ServiceType.TAUTULLI -> "Plex activity"
         ServiceType.UNRAID -> "Server"; ServiceType.NAMER -> "Renamer"; ServiceType.WHISPARR -> "Scenes"
-        ServiceType.UPTIME_KUMA -> "Uptime"; ServiceType.STASH -> "Stash"; else -> "Downloads"
+        ServiceType.UPTIME_KUMA -> "Uptime"; ServiceType.STASH -> "Stash"; ServiceType.GOAT, ServiceType.MEDIAHUB -> "Stack"
+        ServiceType.CROSS_SEED -> "cross-seed"; else -> "Downloads"
     }
 }
 
