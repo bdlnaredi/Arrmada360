@@ -34,7 +34,7 @@ jobs:
             echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "Using signing key from GitHub secrets"
           else
-            echo "::warning::KEYSTORE_B64 secret not set - using the key file in the repo"
+            echo "::error::KEYSTORE_B64 secret is missing - add it in Settings > Secrets and variables > Actions"; exit 1
           fi
 
       - name: Build release APK
