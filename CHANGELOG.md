@@ -4,9 +4,32 @@ All notable changes to Arrmada360 are listed here, newest first.
 Every successful build on `main` is published as **`Arrmada360.apk`** in the [latest release](../../releases/latest).
 The app version is `1.0.<build number>`. The build number is shown in *Settings* and in the release title.
 
-Builds #2, #5, #10, #15, #18, #19, #29, #33, #35, #38 and #43 failed to compile in CI and were fixed straight away in builds #3, #6, #11, #16, #20, #30, #34, #36 and #39, so there is no APK for them.
+Builds #2, #5, #10, #15, #18, #19, #29, #33, #35, #38, #43, #50 and #52 failed to compile in CI and were fixed straight away in builds #3, #6, #11, #16, #20, #30, #34, #36 and #39, so there is no APK for them.
 
 ---
+
+## [1.0.54] – build #54
+
+### Added
+- **Trackers page** (*Dashboard → Server → Trackers*):
+  - upload, download and ratio per tracker, worked out from the torrents in your clients
+  - **hit-and-run protection**: a seeding rule per tracker (ratio or hours), torrents at risk marked, one tap to resume paused ones
+  - a cross-seed button on each finished torrent
+- **cross-seed** as an app (stand-alone, v6+), or through GoatMediaStackarr's built-in cross-seed.
+- **GoatMediaStackarr and MediaHub** as apps, signing in with your admin name and password:
+  - **Overview:** anything needing attention, and every app with live status and uptime bars
+  - **Stack** (GoatMediaStackarr): VPN state, app updates, and each built-in app with a Restart button
+  - **Logs** (GoatMediaStackarr): logs of every app, with search and a problems-only filter
+  - **Activity:** signed-in devices (sign them out) and the activity log
+- **Prowlarr stats upgraded:** 7 days, 30 days or all time; sort by grabs, searches, failures or speed; grab rate, failed grabs and login failures; your best and worst indexer called out.
+- **Notification inbox:** every alert is kept in the app (bell in the dashboard's top bar, with an unread count, search and clear).
+- **Continue watching:** partly watched Plex movies and episodes (from Tautulli) on the Movies and TV tabs. Tap one to open it in Plex.
+- **Home-screen shortcuts:** long-press the app icon for Search, Downloads, Calendar or Notifications.
+- **Themed icon** for Android 13+ (Material You icons).
+- **Torrent details:** tracker, uploaded and downloaded totals for qBittorrent, Transmission, Deluge and ruTorrent.
+
+### Changed
+- **Automated checks run on every build** for the speed scheduler, seeding rules, hit-and-run rules, tracker names, link detection and formatting. If one fails, no APK is published.
 
 ## [1.0.47] – build #47
 
