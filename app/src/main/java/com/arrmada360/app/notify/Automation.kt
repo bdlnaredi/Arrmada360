@@ -47,10 +47,11 @@ object SpeedSchedule {
         get() = ConfigStore.getStringSet("speedSchedClients")
         set(v) = ConfigStore.putStringSet("speedSchedClients", v)
 
-    fun inLimitedWindow(now: LocalTime = LocalTime.now()): Boolean {
-        val m = now.hour * 60 + now.minute
-        return if (startMin <= endMin) m in startMin until endMin else (m >= startMin || m < endMin)
-    }
+    fun inLimitedWindow(now: LocalTime = LocalTime.now()): Boolean = windowContains(startMin, endMin, now.hour * 60 + now.minute)
+
+    /** Is [minute] (0–1439) inside start..end? Handles windows that cross midnight, like 23:00–07:00. */
+    fun windowContains(start: Int, end: Int, minute: Int): Boolean =
+        if (start <= end) minute in start until end else (minute >= start || minute < end)
 
     fun targets(): List<ServiceConfig> = ConfigStore.services.filter { it.type.isDownloader }
         .filter { clients.isEmpty() || it.id in clients }
@@ -95,7 +96,10 @@ object SeedRules {
 
     val torrentTypes = setOf(ServiceType.QBITTORRENT, ServiceType.TRANSMISSION, ServiceType.DELUGE, ServiceType.RUTORRENT)
 
-    fun matches(d: DlItem): Boolean {
+    fun matches(d: DlItem): Boolean = matches(d, minRatio, minDays, mode, categories)
+
+    /** The rule itself, without reading settings (so it can be tested). */
+    fun matches(d: DlItem, minRatio: Float, minDays: Int, mode: String, categories: String): Boolean {
         if (!d.done) return false
         val cats = categories.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         if (cats.isNotEmpty() && cats.none { it.equals(d.category, true) }) return false

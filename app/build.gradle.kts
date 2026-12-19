@@ -5,6 +5,7 @@ plugins {
 }
 
 android {
+    testOptions { unitTests.isReturnDefaultValues = true }
     namespace = "com.arrmada360.app"
     compileSdk = 35
 
@@ -57,6 +58,9 @@ android {
 }
 
 dependencies {
+    // Automated checks that run on every build (see app/src/test)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
